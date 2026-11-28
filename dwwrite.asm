@@ -161,7 +161,12 @@ txByte
 * 38400 bps using 6809 code and timimg
 *******************************************************
 
-DWWrite   pshs      u,d,cc              ; preserve registers
+          IFNE      FDSERUP
+XDWWR
+          ELSE
+DWWrite
+          ENDC
+          pshs      u,d,cc              ; preserve registers
           IFEQ      NOINTMASK
           orcc      #IntMasks           ; mask interrupts
           ENDC
@@ -236,7 +241,12 @@ tx0040    stb       -1,u                ; send bit
 * 57600 (115200) bps using 6809 code and timimg
 *******************************************************
 
-DWWrite   pshs      dp,d,cc             ; preserve registers
+          IFNE      FDSERUP
+XDWWR
+          ELSE
+DWWrite
+          ENDC
+          pshs      dp,d,cc             ; preserve registers
           IFEQ      NOINTMASK
           orcc      #IntMasks           ; mask interrupts
           ENDC

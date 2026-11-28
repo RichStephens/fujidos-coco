@@ -1,9 +1,19 @@
 # FujiDOS
 
 FujiDOS is a disk ROM for the Tandy Color Computer with a FujiNet. It is
-HDB-DOS 1.5 (DriveWire over the Becker port) with FujiNet commands added.
-It is built from the CoCo 3 HDB-DOS image, which checks for a CoCo 3 at run
-time and also runs on a CoCo 2.
+HDB-DOS 1.5 with FujiNet commands added, and talks DriveWire to the FujiNet
+over the Becker port or the serial port.
+
+| ROM | For |
+|---|---|
+| `fujidos.rom` | The Becker port, on a CoCo 2 or CoCo 3 |
+| `fujidos-bitbanger-coco1.rom` | The serial port of a CoCo 1, at 38400 bps |
+| `fujidos-bitbanger-coco2.rom` | The serial port of a CoCo 2, at 57600 bps |
+| `fujidos-bitbanger-coco3.rom` | The serial port of a CoCo 3, at 115200 bps |
+| `fujidos-bitbanger-27c512.rom` | The serial-port FujiNet cartridge: see [BITBANGER.md](BITBANGER.md) |
+
+`fujidos.rom` is built from the CoCo 3 HDB-DOS image, which checks for a
+CoCo 3 at run time and also runs on a CoCo 2.
 
 ## Commands
 
@@ -85,6 +95,9 @@ accepts CR, LF or CR LF unless it is 0.
 A failed `OPEN` gives `?IO ERROR`. Disk BASIC has no `ON ERROR`, so check
 `NETERR(0)` after the program stops.
 
+Over the serial port, a network command gives `?IO ERROR` if the FujiNet
+hasn't answered in about 30 seconds.
+
 Query results come back as plain ASCII: entities decoded and accented letters
 folded to plain ones. XML and HTML parsing, ASCII results and the reason for a
 failed `OPEN` need FujiNet firmware newer than 1.6.1.
@@ -97,11 +110,17 @@ Needs `lwasm` from [LWTOOLS](http://lwtools.projects.l-w.ca).
 make
 ```
 
-This produces `fujidos.rom`, a 16K image for $C000-$FEFF; the last 256 bytes
-are unused. A CoCo 3 with 512K or more keeps the upper 8K in RAM block $2F.
-FujiDOS commands, line editing and file I/O run through it, so a program
-that overwrites that block crashes BASIC. With less memory a CoCo 3 runs the
-upper 8K from the cartridge, at normal speed.
+This produces the ROMs above. Each is a 16K image for $C000-$FEFF; the last
+256 bytes are unused. `fujidos-bitbanger-27c512.rom` is the three serial-port
+ROMs and a blank 16K.
+
+A CoCo 3 with 512K or more keeps the upper 8K in RAM block $2F. FujiDOS
+commands, line editing and file I/O run through it, so a program that
+overwrites that block crashes BASIC. With less memory a CoCo 3 runs the upper
+8K from the cartridge, at normal speed.
+
+The serial-port ROMs keep their serial routines in the upper 8K. A CoCo 3
+runs those from the cartridge at double speed.
 
 `make disk` builds `fdtests.dsk` from `tests/*.bas` (needs `decb` from
 ToolShed): DEMO (a tour of the commands), WEATHER, DADJOKE, NETCAT (a small

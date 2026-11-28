@@ -267,7 +267,56 @@ o@	rti			; return from interrupt
 * 38400 bps using 6809 code and timimg
 *******************************************************
 
-DWRead    clra                          ; clear Carry (no framing error)
+          IFNE      FDSERUP
+* XDWRDL: as XDWRD, but waits FDLONG+1 times as long for the first byte.
+* The wait loop samples as often as the one below.
+XDWRDL
+          clra
+          deca
+          tfr       cc,b
+          pshs      u,x,dp,b,a
+          IFEQ      NOINTMASK
+          orcc      #IntMasks
+          ENDC
+          tfr       a,dp
+          setdp     $ff
+          leau      ,x
+          ldx       #0
+          lda       #FDLONG
+          sta       ,u                  ; third timeout byte, where the first byte will go
+          lda       #$01
+rxL0      ldb       #$ff
+rxL1      bita      <BBIN
+          beq       rxByte
+          subb      #1
+          bita      <BBIN
+          beq       rxByte
+          bcc       rxL1
+          bita      <BBIN
+          beq       rxByte
+          addb      ,s
+          bita      <BBIN
+          beq       rxByte
+          stb       ,s
+          bita      <BBIN
+          beq       rxByte
+          bcs       rxL0
+          bita      <BBIN
+          beq       rxByte
+          addb      ,u
+          bita      <BBIN
+          beq       rxByte
+          stb       ,u
+          bita      <BBIN
+          beq       rxByte
+          bcs       rxL0
+          lbra      rxExit
+          setdp     $00
+XDWRD
+          ELSE
+DWRead
+          ENDC
+          clra                          ; clear Carry (no framing error)
           deca                          ; clear Z flag, A = timeout msb ($ff)
           tfr       cc,b
           pshs      u,x,dp,b,a          ; preserve registers, push timeout msb
@@ -400,7 +449,60 @@ rx0050    inca                          ; A = status to be returned in C and Z
 * 57600 (115200) bps using 6809 code and timimg
 *******************************************************
 
-DWRead    clra                          ; clear Carry (no framing error)
+          IFNE      FDSERUP
+* XDWRDL: as XDWRD, but waits FDLONG+1 times as long for the first byte.
+* The wait loop samples as often as the one below.
+XDWRDL
+          clra
+          deca
+          tfr       cc,b
+          pshs      u,x,dp,b,a
+          IFEQ      NOINTMASK
+          orcc      #IntMasks
+          ENDC
+          tfr       a,dp
+          setdp     $ff
+          leau      ,x
+          ldx       #0
+          lda       #FDLONG
+          sta       ,u                  ; third timeout byte, where the first byte will go
+          lda       #$01
+rxL0      bita      <BBIN
+          beq       rxByte
+          bita      <BBIN
+          beq       rxByte
+          ldb       #$ff
+rxL1      bita      <BBIN
+          beq       rxByte
+          subb      #1
+          bita      <BBIN
+          beq       rxByte
+          bcc       rxL1
+          bita      <BBIN
+          beq       rxByte
+          addb      ,s
+          bita      <BBIN
+          beq       rxByte
+          stb       ,s
+          bita      <BBIN
+          beq       rxByte
+          bcs       rxL0
+          bita      <BBIN
+          beq       rxByte
+          addb      ,u
+          bita      <BBIN
+          beq       rxByte
+          stb       ,u
+          bita      <BBIN
+          beq       rxByte
+          bcs       rxL0
+          lbra      rxExit
+          setdp     $00
+XDWRD
+          ELSE
+DWRead
+          ENDC
+          clra                          ; clear Carry (no framing error)
           deca                          ; clear Z flag, A = timeout msb ($ff)
           tfr       cc,b
           pshs      u,x,dp,b,a          ; preserve registers, push timeout msb

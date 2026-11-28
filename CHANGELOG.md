@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.1] 2026-11-28
+
+- ROMs for the serial-port FujiNet cartridge: `fujidos-bitbanger-coco1.rom` (38400 bps), `-coco2.rom` (57600) and `-coco3.rom` (115200)
+- `fujidos-bitbanger-27c512.rom`, the three as a 64K image for the cartridge's 27C512
+- `BITBANGER.md`: fitting it with an EPROM programmer or a One ROM
+
 ## [1.0] 2026-11-24
 
 - HDB-DOS 1.5 (DriveWire over the Becker port) as a 16K ROM for the CoCo 2 and CoCo 3

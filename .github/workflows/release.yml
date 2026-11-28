@@ -18,16 +18,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build ROM and test disk
+      - name: Build ROMs and test disk
         run: make all disk
 
-      - name: Verify banner version matches tag and changelog
-        run: python3 .github/scripts/release-check.py fujidos.rom CHANGELOG.md "${{ github.ref_name }}" > release-notes.md
+      - name: Verify banner versions match tag and changelog
+        run: |
+          for rom in fujidos*.rom; do
+            python3 .github/scripts/release-check.py "$rom" CHANGELOG.md "${{ github.ref_name }}" > release-notes.md
+          done
 
       - name: Name the release files
         run: |
           mkdir release
-          cp fujidos.rom "release/fujidos-${{ github.ref_name }}.rom"
+          for rom in fujidos*.rom; do
+            cp "$rom" "release/${rom%.rom}-${{ github.ref_name }}.rom"
+          done
           cp fdtests.dsk "release/fdtests-${{ github.ref_name }}.dsk"
 
       - name: Create GitHub release

@@ -366,7 +366,7 @@ FCBCON         equ       25                  OFFSET TO FCB DATA BUFFER (256 BYTE
 
 * FujiDOS Version
 VMAJOR         equ       1
-VMINOR         equ       0
+VMINOR         equ       1
 VREV           equ       0
 
 
@@ -4230,8 +4230,39 @@ HREAD          bsr       SEND
                use       dw4write.asm
                use       dw4read.asm
                ELSE      
+               IFNE      BECKER
                use       dwwrite.asm
                use       dwread.asm
+               ELSE
+* Bit-banger: the routines are in the upper 8K.
+               IFGT      Level-1
+* A CoCo 3 runs them at double speed. Code in the upper 8K calls with it in
+* view; other callers have interrupts on.
+DWWrite        pshs      u
+               ldu       #XDWWR
+               bra       FDSER
+DWRead         pshs      u
+               ldu       #XDWRD
+FDSER          pshs      a
+               lda       3,s                 Caller's address
+               cmpa      #$E0
+               puls      a
+               bhs       FDSERU
+               orcc      #$50
+               jsr       >FDXIN
+               sta       >$FFD9
+               jsr       ,u
+               jsr       >FDXOUT
+               andcc     #$AF
+               puls      u,pc
+FDSERU         sta       >$FFD9
+               jsr       ,u
+               puls      u,pc
+               ELSE
+DWWrite        jmp       >XDWWR
+DWRead         jmp       >XDWRD
+               ENDC
+               ENDC
                ENDC      
 
                setdp     $00
@@ -5418,9 +5449,9 @@ FDOUT          pshs      d,x
 
 * With 512K the upper 8K is RAM block FDXBLH. With less a CoCo 3 runs it
 * from the cart in ROM mode, where this code is the cart's copy and FDXBLO
-* reads 0 too. The cart can't be run at double speed: FDXIN times a scan
-* line until it has seen double speed, and FDXOUT sets the speed back. XSPD
-* makes FDXIN look again.
+* reads 0 too. Only the bit-banger's serial routines run from the cart at
+* double speed: FDXIN times a scan line until it has seen double speed, and
+* FDXOUT sets the speed back. XSPD makes FDXIN look again.
 FDXOUT         pshs      cc,d
                ldb       #$3F
                bra       FDXSET
@@ -6003,7 +6034,7 @@ XNERR          pshs      u,x,a
                leas      -1,s
                leax      ,s
                ldy       #1
-               jsr       DWRead
+               jsr       XSLOW
                puls      b
                bcs       XNERRF
                bne       XNERRF
@@ -6022,7 +6053,7 @@ XNRSP          pshs      u,y,x,b,a
                bsr       XNHDR
                ldx       6,s
                ldy       4,s
-               jsr       DWRead
+               jsr       XSLOW
                bcc       XNRSPX
                andcc     #$FB
 XNRSPX         puls      a,b,x,y,u,pc
@@ -7794,7 +7825,7 @@ XBCMD          jsr       DWWrite
                leas      -1,s
                leax      ,s
                ldy       #1
-               jsr       DWRead
+               jsr       XSLOW
                puls      a
                lbcs      XIOERR
                lbne      XIOERR
@@ -7809,7 +7840,7 @@ XBRSX          pshs      y,x
                ldy       #2
                jsr       DWWrite
                puls      x,y
-               jsr       DWRead
+               jsr       XSLOW
                lbcs      XIOERR
                lbne      XIOERR
                rts
@@ -7982,6 +8013,27 @@ XBRDE          fcb       $E2,$F6,64,0        OP_FUJI READ_DIR_ENTRY, 64 bytes
 XBCLD          fcb       $E2,$F5             OP_FUJI CLOSE_DIRECTORY
 XBROOT         fcc       '/'
                fcb       0
+
+               IFEQ      BECKER
+FDSERUP        equ       1
+* Extra timeout periods for XSLOW: about 30 seconds in all.
+               IFGT      Level-1
+FDLONG         equ       43
+               ELSE
+FDLONG         equ       21
+               ENDC
+               use       dwwrite.asm
+               use       dwread.asm
+               setdp     $00
+* DWRead for a reply the FujiNet can be slow to start.
+XSLOW
+               IFGT      Level-1
+               sta       >$FFD9
+               ENDC
+               jmp       >XDWRDL
+               ELSE
+XSLOW          equ       DWRead
+               ENDC
 
                IFGT      *-$FE00
                error     "Upper 8K past $FDFF: a CoCo 3 shows its vector page at $FE00-$FEFF"
