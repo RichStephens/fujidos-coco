@@ -10,7 +10,10 @@ over the Becker port or the serial port.
 | `fujidos-bitbanger-coco1.rom` | The serial port of a CoCo 1, at 38400 bps |
 | `fujidos-bitbanger-coco2.rom` | The serial port of a CoCo 2, at 57600 bps |
 | `fujidos-bitbanger-coco3.rom` | The serial port of a CoCo 3, at 115200 bps |
-| `fujidos-bitbanger-27c512.rom` | The serial-port FujiNet cartridge: see [BITBANGER.md](BITBANGER.md) |
+| `fujidos-bitbanger-27c512.rom` | All three, for the 27C512 in the serial-port FujiNet cartridge |
+
+[BITBANGER.md](BITBANGER.md) explains how to put FujiDOS in the serial-port
+cartridge, with an EPROM programmer or a One ROM.
 
 `fujidos.rom` is built from the CoCo 3 HDB-DOS image, which checks for a
 CoCo 3 at run time and also runs on a CoCo 2.
