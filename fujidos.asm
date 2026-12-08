@@ -366,7 +366,7 @@ FCBCON         equ       25                  OFFSET TO FCB DATA BUFFER (256 BYTE
 
 * FujiDOS Version
 VMAJOR         equ       1
-VMINOR         equ       1
+VMINOR         equ       2
 VREV           equ       0
 
 
@@ -5501,30 +5501,30 @@ ZZLAST         equ       *-1                 Cannot be > $DFFF!
 
 * Upper 8K. FDCHK and FDV15 run code here through FDXGO; it calls BASIC through FDOUT.
 
-* Runs from the cart in ROM mode. ROM shows only through blocks $3C-$3F, so
-* $E000 stays on $3F and RAM blocks are written through $8000. With 512K,
-* copies to FDXBLH. On a 128K machine block $20 is block $30.
+* Runs from the cart in ROM mode. RAM blocks go through $4000: some GIME
+* replacements show ROM at $8000 whatever the block. With 512K, copies to
+* FDXBLH. On a 128K machine block $20 is block $30.
 * Returns B = the block to run from, 0 for none.
-XCOPY          ldx       #$8000
+XCOPY          ldx       #$4000
                lda       #$30
-               sta       >$FFA4
+               sta       >$FFA2
                ldb       ,x
                lda       #$20
-               sta       >$FFA4
+               sta       >$FFA2
                lda       ,x
                pshs      a
                coma
                sta       ,x
                lda       #$30
-               sta       >$FFA4
+               sta       >$FFA2
                cmpb      ,x                  Unchanged with 512K
                pshs      cc
                lda       #$20
-               sta       >$FFA4
+               sta       >$FFA2
                lda       1,s
                sta       ,x
                lda       #$30
-               sta       >$FFA4
+               sta       >$FFA2
                stb       ,x
                clrb
                puls      cc,a
@@ -5532,13 +5532,13 @@ XCOPY          ldx       #$8000
                lda       #FDXBLH
                bsr       XCOPYB
                ldb       #FDXBLH
-XCOPYX         lda       #$3C
-               sta       >$FFA4
+XCOPYX         lda       #$3A
+               sta       >$FFA2
                rts
-XCOPYB         sta       >$FFA4
+XCOPYB         sta       >$FFA2
                ldx       #$E000
 XCOPYL         ldd       ,x++
-               std       -$6002,x
+               std       -$A002,x
                cmpx      #$FE00
                blo       XCOPYL
                rts

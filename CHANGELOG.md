@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.2] 2026-12-07
+
+- Fixed: crash at power-up on a 2MB CoCo 3 with the GIME-Z GIME replacement
+
 ## [1.1] 2026-11-28
 
 - ROMs for the serial-port FujiNet cartridge: `fujidos-bitbanger-coco1.rom` (38400 bps), `-coco2.rom` (57600) and `-coco3.rom` (115200)

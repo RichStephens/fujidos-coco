@@ -21,8 +21,8 @@ The three banks are also built on their own, as
 Update the FujiNet's firmware first. Network files failed with older
 firmware and work with the nightly build of 2026-11-28.
 
-This has been tested on a 512K CoCo 3 with a One ROM Fire 28 C. The CoCo 1
-and CoCo 2 banks have only been run in MAME.
+This has been tested on a 512K CoCo 3 with a One ROM Fire 28 C, and from an
+EPROM on a CoCo 1, a CoCo 2 and a 2MB CoCo 3 with a GIME-Z.
 
 ## With an EPROM programmer
 
