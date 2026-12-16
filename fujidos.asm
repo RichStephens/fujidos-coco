@@ -366,7 +366,7 @@ FCBCON         equ       25                  OFFSET TO FCB DATA BUFFER (256 BYTE
 
 * FujiDOS Version
 VMAJOR         equ       1
-VMINOR         equ       2
+VMINOR         equ       3
 VREV           equ       0
 
 
@@ -5329,13 +5329,14 @@ FDWX           rts
 
 * C to X: where the list of second letters is for the names in FDTAB and
 * FDFTAB that start with the letter. Keep in step with them.
-FDLTAB         fcb       FDLC-FDLTAB,FDLD-FDLTAB,FDL0-FDLTAB,FDLP-FDLTAB
+FDLTAB         fcb       FDLC-FDLTAB,FDLD-FDLTAB,FDL0-FDLTAB,FDLF-FDLTAB
                fcb       FDLG-FDLTAB,FDLH-FDLTAB,FDLP-FDLTAB,FDLJ-FDLTAB
                fcb       FDL0-FDLTAB,FDLL-FDLTAB,FDL0-FDLTAB,FDLN-FDLTAB
                fcb       FDL0-FDLTAB,FDL0-FDLTAB,FDLR-FDLTAB,FDL0-FDLTAB
                fcb       FDL0-FDLTAB,FDLT-FDLTAB,FDLU-FDLTAB,FDL0-FDLTAB
                fcb       FDL0-FDLTAB,FDLX-FDLTAB
 FDLC           fcb       'O
+FDLF           fcb       'I,'U
 FDLP           fcb       'P+$80
 FDLH           fcb       'E,'T+$80
 FDLL           fcb       'O,'C+$80
@@ -5684,7 +5685,7 @@ FDCFG          clra
                leax      ,s
                ldy       #3
                jsr       DWWrite
-               lda       >$FFFC              MSB of NMI vector
+FDCOLD         lda       >$FFFC              MSB of NMI vector
                cmpa      #$FE                CoCo 3?
                beq       FDCFG3
                sta       >$FFDE              ROM mode, or RESVEC's SAM reset crashes in all-RAM mode
@@ -5714,6 +5715,10 @@ FDTAB          fcs       'CONFIG'
                fdb       XFPR
                fcs       'LOBBY'
                fdb       FDLOB
+               fcs       'FUJIEXP'
+               fdb       XFEXP
+               fcs       'FINFO'
+               fdb       XFINF
                fcs       'QRCODE'
                fdb       XQD
                fcs       'CPUSPEED'
@@ -7215,24 +7220,8 @@ XFS6           tfr       x,d
 
 * IP$: the FujiNet's IP address, "" if it has none or doesn't answer.
 XIP            leas      -140,s
-               ldx       #XIPCMD
-               ldy       #4
-               jsr       DWWrite
                leax      ,s
-               ldy       #1
-               jsr       DWRead
-               bcs       XIPNO
-               bne       XIPNO
-               lda       ,s
-               deca                          1 = no error
-               bne       XIPNO
-               ldx       #XGRSP
-               ldy       #2
-               jsr       DWWrite
-               leax      ,s
-               ldy       #140
-               jsr       DWRead
-               bcs       XIPNO
+               bsr       XACFG
                bne       XIPNO
                leau      97,s                localIP
                ldd       ,u
@@ -7270,6 +7259,29 @@ XIPL           lda       ,x+
 XIPX           leas      140,s
                lbra      XSRET
 XIPCMD         fcb       $E2,$E8,$E2,$02     OP_FUJI GET_ADAPTERCONFIG, OP_FUJI SEND_ERROR
+
+* Read the 140-byte adapter config into X. EQ if it arrived.
+XACFG          pshs      x
+               ldx       #XIPCMD
+               ldy       #4
+               jsr       DWWrite
+               ldx       ,s
+               ldy       #1
+               jsr       DWRead
+               bcs       XACFF
+               bne       XACFX
+               lda       [,s]
+               deca                          1 = no error
+               bne       XACFX
+               ldx       #XGRSP
+               ldy       #2
+               jsr       DWWrite
+               ldx       ,s
+               ldy       #140
+               jsr       DWRead
+               bcc       XACFX
+XACFF          andcc     #$FB
+XACFX          puls      x,pc
 * Append A in decimal at X.
 XDEC           clr       ,-s                 Not 0 once a digit is out
                ldb       #100
@@ -7294,6 +7306,121 @@ XDEC3          leas      1,s
 XDEC4          stb       ,x+
                inc       2,s
 XDEC5          rts
+
+* FINFO: print the FujiNet's network settings and firmware version.
+XFINF          jsr       FDOUT
+               fdb       LA5C7               ?SN ERROR if more chars
+               ldx       #DBUF0
+               bsr       XACFG
+               lbne      XIOERR
+               ldu       #XFTAB
+               lbsr      XFCR
+XFIL           tst       ,u
+               lbeq      XFCR
+               ldx       #DBUF1
+               tfr       u,y
+               lda       #8                  Right-align the name and ": " in 10
+XFIC           deca
+               tst       ,y+
+               bpl       XFIC
+               ldb       #$20
+XFIS           tsta
+               beq       XFIN
+               stb       ,x+
+               deca
+               bra       XFIS
+XFIN           lda       ,u
+               anda      #$7F
+               sta       ,x+
+               tst       ,u+
+               bpl       XFIN
+               ldd       #':*256+$20
+               std       ,x++
+               ldd       ,u++                A = kind, B = offset
+               ldy       #DBUF0
+               leay      b,y
+               cmpa      #XFMAC
+               beq       XFHEX
+               bhi       XFIP
+XFSTR          ldb       ,y+
+               beq       XFOUT
+               cmpb      #'a
+               blo       XFST1
+               cmpb      #'z
+               bhi       XFST1
+               subb      #$20
+XFST1          stb       ,x+
+               deca
+               bne       XFSTR
+               bra       XFOUT
+XFIP           ldb       #4
+               pshs      b
+XFIP1          lda       ,y+
+               lbsr      XDEC
+               lda       #'.
+               bra       XFSEP
+XFHEX          ldb       #6
+               pshs      b
+XFHX1          lda       ,y
+               lsra
+               lsra
+               lsra
+               lsra
+               bsr       XFDIG
+               lda       ,y+
+               bsr       XFDIG
+               lda       #':
+XFSEP          sta       ,x+
+               dec       ,s
+               bne       XFSNX
+               leas      1,s
+               leax      -1,x
+XFOUT          clr       ,x
+               ldx       #DBUF1
+XFO1           lda       ,x+
+               beq       XFO2
+               pshs      x
+               jsr       FDOUT
+               fdb       PUTCHR
+               puls      x
+               bra       XFO1
+XFO2           bsr       XFCR
+               lbra      XFIL
+XFSNX          cmpa      #':
+               beq       XFHX1
+               bra       XFIP1
+XFCR           jsr       FDOUT
+               fdb       LB958               Print a CR
+               rts
+XFDIG          anda      #$0F
+               adda      #'0
+               cmpa      #'9
+               bls       XFDG1
+               adda      #7
+XFDG1          sta       ,x+
+               rts
+
+XFMAC          equ       $FE
+XFIPK          equ       $FF
+* Name (FCS), then the kind (an IP address, a MAC address, or a string's
+* most bytes) and the offset in the adapter config.
+XFTAB          fcs       'SSID'
+               fcb       33,0
+               fcs       'HOSTNAME'
+               fcb       64,33
+               fcs       'IP'
+               fcb       XFIPK,97
+               fcs       'NETMASK'
+               fcb       XFIPK,105
+               fcs       'DNS'
+               fcb       XFIPK,109
+               fcs       'MAC'
+               fcb       XFMAC,113
+               fcs       'BSSID'
+               fcb       XFMAC,119
+               fcs       'FNVER'
+               fcb       15,125
+               fcb       0
 
 * CPUSPEED [HI|LO]: set a CoCo 3's CPU speed, or print it. The speed can't be
 * read back, so count loops in one video field; run from the cart, this is
@@ -7818,7 +7945,14 @@ XBDRV          ldb       #'#
                rts
 
 * Send Y bytes at X to the FujiNet: ?IO ERROR if the command fails.
-XBCMD          jsr       DWWrite
+XBCMD          bsr       XFCMD
+               lbne      XIOERR
+               rts
+* As XBCMD, but EQ if the command succeeds. XFCMDP first sends 256 bytes at D.
+XFCMDP         jsr       DWWrite
+               tfr       d,x
+               ldy       #256
+XFCMD          jsr       DWWrite
                ldx       #XGCMD+2
                ldy       #2
                jsr       DWWrite
@@ -7827,11 +7961,12 @@ XBCMD          jsr       DWWrite
                ldy       #1
                jsr       XSLOW
                puls      a
-               lbcs      XIOERR
-               lbne      XIOERR
+               bcs       XFCMF
+               bne       XFCMX
                deca                          1 = no error
-               lbne      XIOERR
                rts
+XFCMF          andcc     #$FB
+XFCMX          rts
 
 * Read the Y-byte reply into DBUF0, or at XBRSX into X.
 XBRSP          ldx       #DBUF0
@@ -8004,6 +8139,250 @@ XQDC5          dec       1,s
                bne       XQDR
                leas      8,s
                rts
+
+* FUJIEXP: boot the newest FUJIEXP* disk from the SD card's root or /COCO on
+* tnfs.fujinet.online, which goes in an empty host slot if none has it.
+XFEXP          jsr       FDOUT
+               fdb       LA5C7               ?SN ERROR if more chars
+               ldd       #$FFFF
+               pshs      d
+               pshs      d
+               leau      ,s
+               ldx       #XBHOST
+               ldy       #2
+               lbsr      XBCMD
+               ldy       #8*32
+               lbsr      XBRSP
+               ldx       #DBUF0
+               clrb
+XFE1           pshs      x,b
+               tst       ,x
+               bne       XFE2
+               tst       XFC,u               The first empty slot, for now
+               bpl       XFE4
+               stb       XFC,u
+               bra       XFE4
+XFE2           ldy       #XFSDN
+               lbsr      XFHCMP
+               bne       XFE3
+               tst       XFSD,u
+               bpl       XFE4
+               ldb       ,s
+               stb       XFSD,u
+               bra       XFE4
+XFE3           ldx       1,s
+               ldy       #XFTNN
+               lbsr      XFHCMP
+               bne       XFE4
+               tst       XFTN,u
+               bpl       XFE4
+               ldb       ,s
+               stb       XFTN,u
+XFE4           puls      b,x
+               leax      32,x
+               incb
+               cmpb      #8
+               blo       XFE1
+               tst       XFTN,u
+               bpl       XFE6
+               ldb       XFC,u
+               bmi       XFE6                No room: only the SD card
+               stb       XFTN,u
+               lda       #32
+               mul
+               addd      #DBUF0
+               tfr       d,x
+               ldy       #XFTNN
+XFE5           lda       ,y+
+               sta       ,x+
+               bne       XFE5
+               ldx       #XFHWR
+               ldy       #2
+               ldd       #DBUF0
+               lbsr      XFCMDP
+               beq       XFE6
+               com       XFTN,u              $FF: the server is out
+XFE6           lda       XFSD,u
+               ldx       #XBROOT
+               lbsr      XFSRCH
+               lda       XFTN,u
+               ldx       #XFTNP
+               lbsr      XFSRCH
+               ldb       XFB,u
+               bpl       XFE7
+               ldb       #2*26               ?NE ERROR
+               jsr       FDOUT
+               fdb       LAC46
+XFE7           ldx       #XBSLOT
+               ldy       #2
+               lbsr      XBCMD
+               ldx       #DBUF1
+               ldy       #4*38
+               lbsr      XBRSX
+               ldd       DBUF1               Drive 0's host slot and mode, to put back
+               andb      #3
+               pshs      d
+               ldx       #DBUF1
+               lbsr      XBZF
+               ldx       #DBUF1
+               ldy       #XFTNP
+               ldb       XFB,u
+               cmpb      XFTN,u
+               beq       XFE8
+               ldy       #XBROOT
+XFE8           lda       ,y+
+               beq       XFE9
+               sta       ,x+
+               bra       XFE8
+XFE9           ldy       #DBUF0+64+13        The name
+XFE10          lda       ,y+
+               sta       ,x+
+               bne       XFE10
+               clr       ,-s
+               ldd       #$E2DA              OP_FUJI GET_DEVICE_FULLPATH, drive 0
+               pshs      d
+               leax      ,s
+               ldy       #3
+               lbsr      XBCMD
+               leas      3,s
+               ldy       #256
+               lbsr      XBRSP
+               lda       XFB,u
+               ldb       #1                  Drive 0, host A, read-only
+               bsr       XFSET
+               lbne      XIOERR
+               ldx       #XFMNT
+               ldy       #4
+               lbsr      XBCMD
+               puls      d                   Put drive 0's setting back: the disk
+               cmpa      #8                  stays mounted
+               blo       XFE11
+               clra                          It was empty
+               clr       DBUF0
+XFE11          ldx       #DBUF0
+               bsr       XFSETX
+               jsr       FDOUT
+               fdb       DVEC7               Close all files
+               lbra      FDCOLD
+
+* Set drive 0 to host A, mode B and the path at DBUF1, or at X from XFSETX.
+* EQ if it succeeds.
+XFSET          ldx       #DBUF1
+XFSETX         pshs      x,d
+               clr       ,-s
+               ldd       #$E2E2              OP_FUJI SET_DEVICE_FULLPATH
+               pshs      d
+               leax      ,s
+               ldy       #5
+               ldd       5,s
+               lbsr      XFCMDP
+               leas      7,s
+               rts
+
+* EQ if the host name at X is the one at Y, ignoring case.
+XFHCMP         lda       ,x+
+               ldb       ,y+
+               beq       XFHC1
+               anda      #$DF
+               andb      #$DF
+               pshs      b
+               cmpa      ,s+
+               beq       XFHCMP
+               rts
+XFHC1          tsta
+               rts
+
+* Keep the newest FUJIEXP* file in directory X of host slot A (none if
+* negative) at DBUF0+64, and its host slot at XFB,U.
+XFSRCH         sta       XFC,u
+               lbmi      XFRX
+               pshs      x
+               ldx       #DBUF1
+               lbsr      XBZF
+               puls      y
+               ldx       #DBUF1
+XFR1           lda       ,y+
+               sta       ,x+
+               bne       XFR1
+               ldy       #XFPAT
+XFR2           lda       ,y+
+               sta       ,x+
+               bne       XFR2
+               ldd       #$F9                OP_FUJI MOUNT_HOST
+               bsr       XF3
+               bne       XFRX
+               ldd       #$F7                OP_FUJI OPEN_DIRECTORY
+               bsr       XF3
+               bne       XFRX
+XFR3           ldx       #XFRDE
+               ldy       #4
+               lbsr      XFCMD
+               bne       XFRC
+               ldx       #DBUF0
+               ldy       #64
+               lbsr      XBRSX
+               ldx       #DBUF0
+               lda       ,x
+               cmpa      #$7F                End of the directory
+               beq       XFRC
+               tst       10,x                A directory?
+               bne       XFR3
+               ldy       #DBUF0+64
+               tst       XFB,u
+               bmi       XFR5
+               ldb       #6                  Date and time, year first
+XFR4           lda       ,x+
+               cmpa      ,y+
+               bhi       XFR5
+               blo       XFR3
+               decb
+               bne       XFR4
+               bra       XFR3
+XFR5           ldx       #DBUF0
+               ldb       #64
+XFR6           lda       ,x+
+               sta       63,x
+               decb
+               bne       XFR6
+               lda       XFC,u
+               sta       XFB,u
+               bra       XFR3
+XFRC           ldx       #XBCLD
+               ldy       #2
+               lbra      XFCMD
+XFRX           rts
+
+* Send OP_FUJI command B for host slot XFC,U, with DBUF1 if it's
+* OPEN_DIRECTORY. EQ if it succeeds.
+XF3            lda       XFC,u
+               exg       a,b
+               pshs      d
+               lda       #$E2
+               pshs      a
+               leax      ,s
+               ldy       #3
+               lda       1,s
+               cmpa      #$F7
+               bne       XF3A
+               ldd       #DBUF1
+               lbsr      XFCMDP
+               bra       XF3X
+XF3A           lbsr      XFCMD
+XF3X           leas      3,s
+               rts
+
+* The frame at U.
+XFSD           equ       0                   SD card's host slot
+XFTN           equ       1                   tnfs.fujinet.online's host slot
+XFB            equ       2                   The newest file's host slot
+XFC            equ       3                   Host slot being searched
+XFHWR          fcb       $E2,$F3             OP_FUJI WRITE_HOST_SLOTS
+XFRDE          fcb       $E2,$F6,64,$80      OP_FUJI READ_DIR_ENTRY, 64 bytes with dates
+XFMNT          fcb       $E2,$F8,0,1         OP_FUJI MOUNT_IMAGE, drive 0 read-only
+XFSDN          fcn       'SD'
+XFTNN          fcn       'tnfs.fujinet.online'
+XFTNP          fcn       '/COCO/'
+XFPAT          fcn       'FUJIEXP*'
 
 XQDENC         fcb       $E2,$BD,0,0,0       OP_FUJI QRCODE_ENCODE: smallest version, low ECC
 XQDLEN         fcb       $E2,$BE,2           OP_FUJI QRCODE_LENGTH, as a bitmap

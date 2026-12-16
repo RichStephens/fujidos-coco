@@ -1,6 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [1.3] 2026-12-16
+
+- `FINFO` prints the FujiNet's network settings and firmware version
+- `FUJIEXP` boots the newest copy of the FUJIEXP disk, from the SD card or tnfs.fujinet.online
 
 ## [1.2] 2026-12-07
 

@@ -24,6 +24,8 @@ CoCo 3 at run time and also runs on a CoCo 2.
 |---|---|
 | `CONFIG` | Puts the FujiNet CONFIG disk back in drive 0 and reboots into CONFIG |
 | `LOBBY` | Puts the FujiNet game lobby disk in drive 0 and reboots into the lobby |
+| `FUJIEXP` | Finds the newest copy of the FUJIEXP disk, comparing the SD card's root with `/COCO` on tnfs.fujinet.online, puts it in drive 0 and reboots into it |
+| `FINFO` | Prints the FujiNet's SSID, host name, IP address, netmask, DNS server, MAC address, BSSID and firmware version |
 | `TIME$` | The FujiNet's time as `HH:MM:SS` (24-hour), or `""` if it doesn't answer |
 | `DATE$` | The FujiNet's date as `YYYY-MM-DD`, or `""` if it doesn't answer |
 | `GUID$` | A new random GUID from the FujiNet, 36 lowercase characters, or `""` if it doesn't answer |
@@ -53,6 +55,12 @@ The `BACKUP #` copy keeps the image's file name. Both commands give
 In `COPY`, `:#n` is the first disk of the image in FujiNet drive `n`, and
 `TO #n` copies there under the same name. A name without `:#n` is on the
 current drive, as before.
+
+`FUJIEXP` looks for `FUJIEXP*` in both places and boots whichever copy is
+newest by date. It puts tnfs.fujinet.online in an empty host slot if no slot
+has it, or searches only the SD card if none is empty. It gives `?NE ERROR`
+if neither place has the disk. Like `LOBBY`, it leaves the drive slots saved
+in the FujiNet's settings as they were.
 
 `QRCODE` draws black on buff and adds no border, so `CLS 5` first. The code
 is 21, 25 or 29 characters wide and 11, 13 or 15 rows tall, the smallest that
