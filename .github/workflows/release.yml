@@ -42,3 +42,64 @@ jobs:
           name: FujiDOS ${{ github.ref_name }}
           body_path: release-notes.md
           files: release/*
+
+  # Opens, or updates, the fujinet-bus-controller-firmware PR that puts this release on the cart.
+  cart-pr:
+    name: Cart ROM PR
+    needs: release
+    runs-on: ubuntu-latest
+
+    env:
+      REPO: FujiNetWIFI/fujinet-bus-controller-firmware
+      BRANCH: fujidos-release
+      TAG: ${{ github.ref_name }}
+
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ secrets.FIRMWARE_APP_ID }}
+          private-key: ${{ secrets.FIRMWARE_APP_KEY }}
+          owner: FujiNetWIFI
+          repositories: fujinet-bus-controller-firmware
+
+      - name: Fetch the released ROM and its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "fujidos-$TAG.rom"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+
+      - name: Open or update the cart PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
+        run: |
+          git clone -q --depth 1 --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" cart
+          cp "fujidos-$TAG.rom" cart/fujidos.rom
+          sed -i "s|# FujiDOS .* release, $GITHUB_REPOSITORY|# FujiDOS $TAG release, $GITHUB_REPOSITORY|" cart/Makefile
+          if git -C cart diff --quiet; then
+            echo "the cart already has FujiDOS $TAG"
+            exit 0
+          fi
+
+          title="[coco] Update the coco_proto_260402 disk ROM to FujiDOS $TAG"
+          git -C cart -c user.name="$BOT" \
+            -c user.email="347466050+$BOT@users.noreply.github.com" \
+            commit -q -a -m "$title"
+          git -C cart push -q --force origin "HEAD:refs/heads/$BRANCH"
+
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          body=$(printf 'Replaces `fujidos.rom` with `fujidos-%s.rom` from the [FujiDOS %s release](%s).\n\n%s\n' \
+            "$TAG" "$TAG" "$url" "$(cat notes.md)")
+
+          open=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$open" -f title="$title" -f body="$body" --jq .html_url
+          else
+            number=$(gh api "repos/$REPO/pulls" -f head="$BRANCH" -f base=main \
+              -f title="$title" -f body="$body" --jq .number)
+            gh api "repos/$REPO/pulls/$number/requested_reviewers" \
+              -f 'reviewers[]=tschak909' -f 'reviewers[]=FozzTexx' --jq .html_url
+          fi
